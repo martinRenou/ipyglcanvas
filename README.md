@@ -1,7 +1,13 @@
 # ipyglcanvas
 
+[![Try it on Notebook.link](https://img.shields.io/badge/notebook-link-e2d610?logo=jupyter&logoColor=white)](https://notebook.link/github/martinRenou/ipyglcanvas/)
+
 The browser's **WebGL2** API as a Jupyter widget, driven from Python, with
 animations that run entirely in the browser.
+
+**Try it in your browser, nothing to install:** open
+[Notebook.link](https://notebook.link/github/martinRenou/ipyglcanvas/) and run
+the notebooks in `examples/`.
 
 ```python
 import numpy as np
