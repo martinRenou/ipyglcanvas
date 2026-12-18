@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html><body>
+<script type="module">
+import widget, { compileExpr } from "./widget.js";
+
+function b64ToBuf(s) {
+  const bin = atob(s);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return new DataView(out.buffer);
+}
+function bufToB64(b) {
+  const u8 = b instanceof ArrayBuffer ? new Uint8Array(b) : new Uint8Array(b.buffer, b.byteOffset, b.byteLength);
+  let s = "";
+  for (let i = 0; i < u8.length; i++) s += String.fromCharCode(u8[i]);
+  return btoa(s);
+}
+
+class MockModel {
+  constructor(id, state) {
+    this.id = id;
+    this.state = state;
+    this.handlers = {};
+    this.widget_manager = { get_model: async (id) => window.models[id] };
+  }
+  get(k) { return this.state[k]; }
+  set(k, v) { this.state[k] = v; this.trigger("change:" + k); }
+  on(ev, cb) { (this.handlers[ev] ||= []).push(cb); }
+  off(ev, cb) { this.handlers[ev] = (this.handlers[ev] || []).filter((h) => h !== cb); }
+  trigger(ev, ...args) { for (const h of [...(this.handlers[ev] || [])]) h(...args); }
+  send(content, callbacks, buffers) {
+    window.outbox.push([this.id, JSON.stringify(content), (buffers || []).map(bufToB64)]);
+  }
+}
+
+window.outbox = [];
+window.models = {};
+window.views = [];
+window.compileExpr = compileExpr;
+window.createModel = (id, state) => { window.models[id] = new MockModel(id, state); };
+window.renderView = (id) => {
+  const el = document.createElement("div");
+  document.body.appendChild(el);
+  const dispose = widget.render({ model: window.models[id], el });
+  window.views.push({ el, dispose });
+  return window.views.length - 1;
+};
+window.deliver = (id, content, buffers) => {
+  window.models[id].trigger("msg:custom", JSON.parse(content), buffers.map(b64ToBuf));
+};
+window.drain = () => { const o = window.outbox; window.outbox = []; return o; };
+window.frames = (n) => new Promise((resolve) => {
+  const step = () => (n-- <= 0 ? resolve() : requestAnimationFrame(step));
+  requestAnimationFrame(step);
+});
+window.pixel = (view, x, y) => {
+  const c = window.views[view].el.querySelector("canvas");
+  const gl = c.getContext("webgl2");
+  const out = new Uint8Array(4);
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+  gl.readPixels(x, c.height - 1 - y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, out);
+  return Array.from(out);
+};
+window.overlay = (view) => window.views[view].el.querySelector("pre").textContent;
+window.harnessReady = true;
+</script>
+</body></html>
