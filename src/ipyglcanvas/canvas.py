@@ -11,7 +11,7 @@ import numpy as np
 from traitlets import Bool, Dict, Enum, Int, List, validate
 
 from . import constants as GL
-from ._commands import KEEP, SCREEN, SLOT, UPLOAD, Command, CommandLog, pack
+from ._commands import KEEP, SCREEN, SLOT, UPLOAD, Command, CommandLog, pack, to_js_array
 from .expr import Expr
 from .expr import mat4 as _mat4
 from .resources import (
@@ -402,6 +402,7 @@ class WebGLCanvas(anywidget.AnyWidget):
         self._req_id = 0
         self._handlers = {}
         self._error_callbacks = []
+        self._view_ready_callbacks = []
         #: errors reported by the browser (shader compilation, GL errors...)
         self.errors = []
         #: last screenshot (PNG bytes)
@@ -432,6 +433,16 @@ class WebGLCanvas(anywidget.AnyWidget):
             self._recording.append(cmd)
             return cmd
         self._log.add(cmd)
+        self._pending.append(cmd)
+        if not self._hold and self not in _pending_canvases:
+            _pending_canvases.add(self)
+            if not _schedule_flush():
+                self.flush()
+        return cmd
+
+    def _emit_transient(self, op, args):
+        """Send a command without keeping it in the replay log."""
+        cmd = Command(op, args)
         self._pending.append(cmd)
         if not self._hold and self not in _pending_canvases:
             _pending_canvases.add(self)
@@ -610,6 +621,26 @@ class WebGLCanvas(anywidget.AnyWidget):
     def on_key_up(self, callback, remove=False):
         self._on("key_up", callback, remove)
 
+    def on_camera_change(self, callback, remove=False):
+        """``callback(camera)`` when the orbit camera moves (at most once per frame).
+
+        ``camera`` is a dict with ``eye``, ``target``, ``distance``,
+        ``azimuth``, ``elevation``, and the canvas ``width`` and ``height`` in
+        pixels. Called once when a view starts, then on every move.
+        """
+        self._on("camera_change", callback, remove)
+
+    def on_view_ready(self, callback, remove=False):
+        """``callback()`` when a new view has been rebuilt from the replay log.
+
+        Data sent with :meth:`stream_texture` is not part of the replay log: use
+        this to send it again to new views (new output area, page reload).
+        """
+        if remove:
+            self._view_ready_callbacks.remove(callback)
+        else:
+            self._view_ready_callbacks.append(callback)
+
     def on_error(self, callback, remove=False):
         """``callback(message)`` for errors reported by the browser."""
         if remove:
@@ -621,6 +652,8 @@ class WebGLCanvas(anywidget.AnyWidget):
         mtype = content.get("type")
         if mtype == "ready":
             self._replay(content["view"])
+            for cb in list(self._view_ready_callbacks):
+                cb()
         elif mtype == "event":
             event = content["event"]
             for cb in self._handlers.get(event, []):
@@ -920,6 +953,47 @@ class WebGLCanvas(anywidget.AnyWidget):
             (target, level, xoffset, yoffset, zoffset, width, height, depth, format, type, data),
             self._texture_group(target, level),
             False,
+        )
+
+    def stream_texture(self, texture, target, data, offset=(0, 0, 0), level=0, format=None, type=None):
+        """Update a region of a texture, for data streamed into the GPU.
+
+        Unlike :meth:`tex_sub_image_3d` / :meth:`tex_sub_image_2d`, the update
+        is **not kept in the replay log**, so the kernel does not hold on to
+        streamed data, and no binding or pixel store state changes. New views
+        do not get it: re-send it from an :meth:`on_view_ready` callback.
+
+        ``data`` has shape ``(depth, height, width[, channels])`` for 3D
+        targets (``TEXTURE_3D``, ``TEXTURE_2D_ARRAY``), ``(height, width[,
+        channels])`` for ``TEXTURE_2D``; ``offset`` is ``(x, y[, z])``.
+        ``format`` and ``type`` are inferred from the dtype and the number of
+        channels, give them for integer textures (``RED_INTEGER``...).
+        """
+        data = to_js_array(data)
+        three_d = target in (GL.TEXTURE_3D, GL.TEXTURE_2D_ARRAY)
+        dims = 3 if three_d else 2
+        if data.ndim == dims:
+            channels = 1
+        elif data.ndim == dims + 1:
+            channels = data.shape[-1]
+        else:
+            raise ValueError(f"data must have {dims} or {dims + 1} dimensions, not {data.ndim}")
+        if format is None or type is None:
+            auto = _TEXTURE_FORMATS.get((data.dtype.name, channels))
+            if auto is None:
+                raise ValueError(
+                    f"Cannot infer the format of {data.dtype} x {channels}, give format and type"
+                )
+            format = auto[1] if format is None else format
+            type = auto[2] if type is None else type
+        if three_d:
+            d, h, w = data.shape[:3]
+        else:
+            (h, w), d = data.shape[:2], 1
+        x, y, z = (tuple(offset) + (0, 0, 0))[:3]
+        self._emit_transient(
+            "stream_texture",
+            (target, texture, level, x, y, z, w, h, d, format, type, data),
         )
 
     def _emit_uniform(self, op, args):

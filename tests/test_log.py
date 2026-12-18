@@ -1,5 +1,6 @@
 """Replay-log compaction (pure Python)."""
 import numpy as np
+import pytest
 
 import ipyglcanvas
 
@@ -140,3 +141,25 @@ def test_geometry_winding_is_ccw_outward():
         ok = np.linalg.norm(fn, axis=1) > 1e-9
         d = np.einsum("ij,ij->i", fn[ok], (n[i[:, 0]] + n[i[:, 1]] + n[i[:, 2]])[ok])
         assert (d > 0).all(), name
+
+
+def test_stream_texture_is_sent_but_not_logged():
+    import ipyglcanvas
+
+    c = ipyglcanvas.WebGLCanvas(8, 8)
+    sent = []
+    c.send = lambda content, buffers=None: sent.append((content, buffers))
+    tex = c.create_texture()
+    c.bind_texture(c.TEXTURE_3D, tex)
+    c.tex_storage_3d(c.TEXTURE_3D, 1, c.R8, 4, 4, 4)
+    n = len(c._log.entries)
+    c.stream_texture(tex, c.TEXTURE_3D, np.zeros((2, 3, 4), np.uint8), offset=(1, 0, 2))
+    c.flush()
+    assert len(c._log.entries) == n
+    cmd = sent[-1][0]["cmds"][-1]
+    # target, texture, level, x, y, z, w, h, d, format, type, data
+    assert cmd[0] == "stream_texture" and cmd[4:10] == [1, 0, 2, 4, 3, 2]
+    assert cmd[10:12] == [c.RED, c.UNSIGNED_BYTE]
+    assert sent[-1][1][0].nbytes == 24
+    with pytest.raises(ValueError):
+        c.stream_texture(tex, c.TEXTURE_3D, np.zeros((2, 3), np.uint8))

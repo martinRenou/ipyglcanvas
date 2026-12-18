@@ -6,7 +6,8 @@ dependencies:
   - xeus-python
   - numpy
   - pillow  # decodes the textures of the 3D model in the PBR example
+  - numcodecs  # decodes the zstd chunks of the streamed volume
   - ipywidgets
   - anywidget  # from conda, so that its JupyterLab extension is available
   - pip:
-    - ipyglcanvas>=0.2.0  # pmouse, used by the falling sand example
+    - ipyglcanvas>=0.3.0  # stream_texture and on_camera_change, used by the streaming example

@@ -20,7 +20,7 @@ dependencies = ["anywidget>=0.9", "numpy"]
 
 [project.optional-dependencies]
 test = ["pytest", "playwright", "pillow"]
-examples = ["ipywidgets", "pillow"]
+examples = ["ipywidgets", "pillow", "numcodecs"]
 
 [tool.hatch.version]
 path = "src/ipyglcanvas/__init__.py"

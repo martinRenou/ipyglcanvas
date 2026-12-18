@@ -529,6 +529,7 @@ class GLView {
     this.listen("change:variables", () => this.syncVars());
     this.listen("change:_widget_links", () => this.setupLinks());
     this.listen("change:camera", () => this.setupCamera());
+    this.listen("change:_listeners", () => this.queueCameraEvent());
     this.listen("change:playing change:render_mode", () => {
       this.lastNow = null;
       this.schedule();
@@ -747,6 +748,32 @@ class GLView {
       view: lookAt(eye, c.target, [0, 1, 0]),
     };
     if (this.deps === undefined || this.deps.has("orbit")) this.invalidate();
+    this.queueCameraEvent();
+  }
+
+  // tell the kernel about camera moves, at most once per animation frame
+  queueCameraEvent() {
+    if (this.cameraQueued || !(this.model.get("_listeners") || []).includes("camera_change")) return;
+    this.cameraQueued = requestAnimationFrame(() => {
+      this.cameraQueued = null;
+      const c = this.cam;
+      const o = this.env.orbit;
+      this.model.send({
+        type: "event",
+        event: "camera_change",
+        args: [
+          {
+            eye: Array.from(o.eye),
+            target: Array.from(o.target),
+            distance: c.distance,
+            azimuth: c.azimuth,
+            elevation: c.elevation,
+            width: this.canvas.width,
+            height: this.canvas.height,
+          },
+        ],
+      });
+    });
   }
 
   // ---------------------------------------------------------------- inputs
@@ -1239,6 +1266,35 @@ class GLView {
         if (typeof data === "number") gl.texSubImage3D(target, level, x, y, z, w, h, d, fmt, type, data);
         else gl.texSubImage3D(target, level, x, y, z, w, h, d, fmt, type, asType(data, type));
       },
+      // streamed (not replayed) texture update, leaves all the GL state untouched
+      stream_texture(target, texture, level, x, y, z, w, h, d, fmt, type, data) {
+        const bindings = {
+          [gl.TEXTURE_2D]: gl.TEXTURE_BINDING_2D,
+          [gl.TEXTURE_3D]: gl.TEXTURE_BINDING_3D,
+          [gl.TEXTURE_2D_ARRAY]: gl.TEXTURE_BINDING_2D_ARRAY,
+        };
+        const prev = gl.getParameter(bindings[target]);
+        const align = gl.getParameter(gl.UNPACK_ALIGNMENT);
+        const flip = gl.getParameter(gl.UNPACK_FLIP_Y_WEBGL);
+        const premul = gl.getParameter(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL);
+        const unpackBuffer = gl.getParameter(gl.PIXEL_UNPACK_BUFFER_BINDING);
+        gl.bindTexture(target, texture);
+        gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+        if (unpackBuffer) gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, null);
+        try {
+          data = asType(data, type);
+          if (target === gl.TEXTURE_2D) gl.texSubImage2D(target, level, x, y, w, h, fmt, type, data);
+          else gl.texSubImage3D(target, level, x, y, z, w, h, d, fmt, type, data);
+        } finally {
+          gl.bindTexture(target, prev);
+          gl.pixelStorei(gl.UNPACK_ALIGNMENT, align);
+          gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, flip);
+          gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, premul);
+          if (unpackBuffer) gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, unpackBuffer);
+        }
+      },
     };
   }
 
@@ -1426,6 +1482,7 @@ class GLView {
 
   dispose() {
     if (this.raf) cancelAnimationFrame(this.raf);
+    if (this.cameraQueued) cancelAnimationFrame(this.cameraQueued);
     this.raf = null;
     for (const d of this.disposers) d();
     for (const c of this.linkCleanups) c();

@@ -93,13 +93,22 @@ you go, so a Python-driven animation loop doesn't grow it:
 * draws to the screen before a full clear are dropped,
 * bindings overridden before use are dropped.
 
+**Streaming data into the GPU.** For data too big for the replay log,
+`gl.stream_texture(texture, target, array, offset)` updates a region of a
+texture without keeping it for replay, and without touching any binding. The
+kernel decides what to stream from where the user looks:
+`gl.on_camera_change(callback)` reports the orbit camera (at most once per
+frame), and `gl.on_view_ready(callback)` tells when a new view needs the
+streamed data again. See `examples/09_streaming_volume.ipynb`: a 1.1 GB remote
+volume explored with HTTP range requests, only the bricks the camera needs.
+
 **Errors.** Shader compilation errors show on the canvas, with the offending
 GLSL line, and are kept in `gl.errors`. Set `gl.debug = True` to check
 `gl.getError()` after every command.
 
 **Readback and events.** `gl.screenshot(callback)` (PNG bytes),
 `gl.read_pixels(callback)` (numpy array), and `gl.on_mouse_down / up / move`,
-`on_wheel`, `on_key_down / up`.
+`on_wheel`, `on_key_down / up`, `on_camera_change`.
 
 ## Examples
 
@@ -113,8 +122,10 @@ GLSL line, and are kept in `gl.errors`. Set `gl.debug = True` to check
 | `06_shadow_mapping` | depth texture + `sampler2DShadow` with PCF, animated objects and light |
 | `07_falling_sand` | interactive sandbox: sand, water, trees, fire, steam... a GPU cellular automaton |
 | `08_pbr` | a glTF model (SciFi Helmet) with Cook-Torrance PBR, normal mapping and image based lighting computed on the GPU (cubemaps, mips, BRDF LUT) |
+| `09_streaming_volume` | an 8 billion voxel simulation (1.1 GB, remote) streamed from the kernel as the camera moves: HTTP range requests into a zipped OME-Zarr, level of detail, GPU brick cache, ray marching |
 
-The examples use `ipywidgets`, and `pillow` for `08_pbr`.
+The examples use `ipywidgets`, `pillow` for `08_pbr` and `numcodecs` for
+`09_streaming_volume` (`pip install "ipyglcanvas[examples]"`).
 
 ### Third-party assets
 
@@ -125,6 +136,17 @@ public domain ([CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)).
 It was resized and repacked, see
 [its README](examples/assets/SciFiHelmet/README.md). It is not part of the
 Python package.
+
+`09_streaming_volume` reads, without copying it, the *Richtmyer-Meshkov
+instability* simulation by Ronald H. Cohen, William P. Dannevik, Andris M.
+Dimits, Donald E. Eliason, Arthur A. Mirin and Ye Zhou (Lawrence Livermore
+National Laboratory), from the
+[Open SciVis Datasets](http://klacansky.com/open-scivis-datasets/), as
+converted by the
+[OME-Zarr Open SciVis Datasets](https://github.com/InsightSoftwareConsortium/OMEZarrOpenSciVisDatasets)
+project and hosted by the
+[AWS Open Data program](https://registry.opendata.aws/ome-zarr-open-scivis/),
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 ## Development
 

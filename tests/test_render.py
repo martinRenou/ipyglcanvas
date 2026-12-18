@@ -372,3 +372,73 @@ def test_events(bridge):
     bridge.page.mouse.click(box["x"] + 10, box["y"] + 20)
     bridge.pump()
     assert got and abs(got[0][0] - 10) < 1.5 and abs(got[0][1] - 20) < 1.5
+
+
+FS_SLICE = """#version 300 es
+precision highp float;
+precision highp sampler3D;
+uniform sampler3D u_volume;
+out vec4 color;
+void main() { color = vec4(texture(u_volume, vec3(gl_FragCoord.xy / 64.0, 0.75)).r, 0.0, 0.0, 1.0); }
+"""
+
+
+def test_stream_texture_and_view_ready(bridge):
+    gl = make(bridge)
+    view = bridge.render(gl)
+    with gl.hold():
+        tex = gl.create_texture()
+        gl.bind_texture(gl.TEXTURE_3D, tex)
+        gl.tex_storage_3d(gl.TEXTURE_3D, 1, gl.R8, 2, 2, 2)
+        for p in (gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER):
+            gl.tex_parameteri(gl.TEXTURE_3D, p, gl.NEAREST)
+        gl.bind_texture(gl.TEXTURE_3D, None)
+        prog = gl.program(VS, FS_SLICE)
+        vao = gl.vertex_array(prog, {"a_pos": TRI})
+    with gl.frame():
+        gl.use_program(prog)
+        gl.active_texture(gl.TEXTURE0)
+        gl.bind_texture(gl.TEXTURE_3D, tex)
+        gl.uniform("u_volume", 0)
+        gl.draw(vao)
+    bridge.frames()
+    assert near(bridge.pixel(view, 10, 10), [0, 0, 0, 255])
+
+    def send():
+        # z = 1 layer, row y = 0 (bottom of the screen) is 200, y = 1 is 100
+        with gl.hold():  # sent right away (no event loop in the test harness)
+            gl.stream_texture(tex, gl.TEXTURE_3D, np.array([[[200, 200], [100, 100]]], np.uint8), offset=(0, 0, 1))
+
+    send()
+    bridge.frames()
+    assert near(bridge.pixel(view, 10, 60), [200, 0, 0, 255])
+    assert near(bridge.pixel(view, 10, 5), [100, 0, 0, 255])
+    assert not any(c.cmd[0] == "stream_texture" for c in gl._log.entries)
+
+    # a new view is rebuilt without the streamed data, until it is sent again
+    gl.on_view_ready(send)
+    view2 = bridge.render(gl)
+    bridge.pump()
+    bridge.frames()
+    assert near(bridge.pixel(view2, 10, 60), [200, 0, 0, 255])
+    assert not bridge.overlay(view) and not bridge.overlay(view2)
+
+
+def test_camera_change_event(bridge):
+    gl = make(bridge)
+    gl.orbit_camera(distance=4.0, azimuth=0.0, elevation=0.0)
+    got = []
+    gl.on_camera_change(got.append)
+    view = bridge.render(gl)
+    bridge.frames()
+    bridge.pump()
+    assert got, "the initial camera is reported"
+    cam = got[-1]
+    assert abs(cam["distance"] - 4.0) < 1e-6 and abs(cam["eye"][2] - 4.0) < 1e-5
+    assert cam["width"] == 64 and cam["height"] == 64
+    box = bridge.page.locator("canvas").nth(view).bounding_box()
+    bridge.page.mouse.move(box["x"] + 32, box["y"] + 32)
+    bridge.page.mouse.wheel(0, 500)
+    bridge.frames()
+    bridge.pump()
+    assert got[-1]["distance"] > 4.5
