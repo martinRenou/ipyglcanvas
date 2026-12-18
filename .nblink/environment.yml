@@ -8,4 +8,4 @@ dependencies:
   - ipywidgets
   - anywidget  # from conda, so that its JupyterLab extension is available
   - pip:
-    - ipyglcanvas
+    - ipyglcanvas>=0.2.0  # pmouse, used by the falling sand example
