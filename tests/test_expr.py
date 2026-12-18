@@ -38,7 +38,7 @@ def rot_y(a):
 def evaluate(bridge):
     def run(e, env=None):
         env = {"time": 0.0, "dt": 0.0, "frame": 0, "width": 200, "height": 100, "aspect": 2.0,
-               "mouse": [0, 0], "mouse_down": 0, "vars": {}, "orbit": {}, **(env or {})}
+               "mouse": [0, 0], "pmouse": [0, 0], "mouse_down": 0, "vars": {}, "orbit": {}, **(env or {})}
         out = bridge.page.evaluate(
             "([t, env]) => { const v = compileExpr(t, new Set())(env); return typeof v === 'number' ? v : Array.from(v); }",
             [json.loads(json.dumps(E._encode(e))), env],

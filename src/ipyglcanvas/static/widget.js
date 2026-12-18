@@ -372,6 +372,7 @@ function compileExpr(tree, deps) {
     case "height":
     case "aspect":
     case "mouse":
+    case "pmouse":
     case "mouse_down":
       deps.add(op);
       return (env) => env[op];
@@ -501,6 +502,7 @@ class GLView {
       height: 1,
       aspect: 1,
       mouse: new Float32Array([0, 0]),
+      pmouse: new Float32Array([0, 0]),
       mouse_down: 0,
       vars: {},
       orbit: {},
@@ -1386,6 +1388,7 @@ class GLView {
       this.restoreState();
     }
     this.env.frame += 1;
+    this.env.pmouse = this.env.mouse;
     this.fpsFrames++;
     const now = performance.now();
     if (now - this.fpsStart > 500) {

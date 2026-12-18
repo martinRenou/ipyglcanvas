@@ -70,7 +70,7 @@ def sphere(radius=1.0, segments=32, rings=16):
         (normals * radius).reshape(-1, 3),
         normals.reshape(-1, 3),
         uvs.reshape(-1, 2),
-        _grid_indices(segments, rings),
+        _grid_indices(segments, rings)[::-1],
     )
 
 

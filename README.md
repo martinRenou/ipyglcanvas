@@ -61,7 +61,7 @@ Arguments can be **expressions** (`ipyglcanvas.expr`) built with Python operator
 and evaluated in JavaScript each frame:
 
 * inputs: `time`, `dt`, `frame`, `width`, `height`, `aspect`, `mouse`,
-  `mouse_down`, the orbit camera (`camera.view`, `camera.eye`), and `var(name)`
+  `pmouse` (previous frame), `mouse_down`, the orbit camera (`camera.view`, `camera.eye`), and `var(name)`
 * math: `+ - * / % **`, `@` (matrix product), `sin`, `mix`, `clamp`,
   `smoothstep`, `select`, `dot`, `cross`, `normalize`, swizzles (`v.xy`), `hsv`
 * matrices: `mat4.perspective / look_at / rotate_x / translate / scale /
@@ -110,6 +110,9 @@ GLSL line, and are kept in `gl.errors`. Set `gl.debug = True` to check
 | `03_shader_art` | full-screen fragment shader with time and mouse |
 | `04_gpu_particles` | 200k particles with transform feedback and `swap` |
 | `05_instancing` | 20k instanced cubes, recolored from Python |
+| `06_shadow_mapping` | depth texture + `sampler2DShadow` with PCF, animated objects and light |
+| `07_falling_sand` | interactive sandbox: sand, water, trees, fire, steam... a GPU cellular automaton |
+| `08_pbr` | Cook-Torrance PBR with image based lighting computed on the GPU (cubemaps, mips, BRDF LUT) |
 
 ## Development
 

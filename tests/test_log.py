@@ -128,3 +128,15 @@ def test_variables_numpy_matrix_column_major():
     m = np.arange(16.0).reshape(4, 4)
     gl.set_variable("m", m)
     assert gl.variables["m"] == list(m.T.ravel())
+
+
+def test_geometry_winding_is_ccw_outward():
+    from ipyglcanvas import geometry as g
+
+    for name, m in [("plane", g.plane(segments=3)), ("cube", g.cube()), ("sphere", g.sphere()), ("torus", g.torus())]:
+        p, n, i = m["positions"], m["normals"], m["indices"].reshape(-1, 3)
+        a, b, c = p[i[:, 0]], p[i[:, 1]], p[i[:, 2]]
+        fn = np.cross(b - a, c - a)
+        ok = np.linalg.norm(fn, axis=1) > 1e-9
+        d = np.einsum("ij,ij->i", fn[ok], (n[i[:, 0]] + n[i[:, 1]] + n[i[:, 2]])[ok])
+        assert (d > 0).all(), name

@@ -22,6 +22,7 @@ Built-in inputs (all evaluated in the browser):
 * ``width``, ``height``, ``aspect``: drawing buffer size
 * ``mouse``: mouse position in drawing-buffer pixels, origin at bottom-left
   (like ``gl_FragCoord``)
+* ``pmouse``: ``mouse`` at the previous frame (to draw continuous strokes)
 * ``mouse_down``: 1.0 while a mouse button is pressed over the canvas, else 0.0
 * ``var(name)``: a variable you update from Python (``canvas.variables``) or
   link to another widget (``canvas.link_variable``)
@@ -179,6 +180,7 @@ width = Expr(["width"])
 height = Expr(["height"])
 aspect = Expr(["aspect"])
 mouse = Expr(["mouse"])
+pmouse = Expr(["pmouse"])
 mouse_down = Expr(["mouse_down"])
 pi = math.pi
 
@@ -437,6 +439,7 @@ __all__ = [
     "height",
     "aspect",
     "mouse",
+    "pmouse",
     "mouse_down",
     "pi",
     "var",
