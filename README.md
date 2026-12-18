@@ -112,7 +112,19 @@ GLSL line, and are kept in `gl.errors`. Set `gl.debug = True` to check
 | `05_instancing` | 20k instanced cubes, recolored from Python |
 | `06_shadow_mapping` | depth texture + `sampler2DShadow` with PCF, animated objects and light |
 | `07_falling_sand` | interactive sandbox: sand, water, trees, fire, steam... a GPU cellular automaton |
-| `08_pbr` | Cook-Torrance PBR with image based lighting computed on the GPU (cubemaps, mips, BRDF LUT) |
+| `08_pbr` | a glTF model (SciFi Helmet) with Cook-Torrance PBR, normal mapping and image based lighting computed on the GPU (cubemaps, mips, BRDF LUT) |
+
+The examples use `ipywidgets`, and `pillow` for `08_pbr`.
+
+### Third-party assets
+
+`examples/assets/SciFiHelmet/SciFiHelmet.glb` is the *SciFi Helmet* by Michael
+Pavlovich (glTF conversion by Norbert Nopper), from the Khronos
+[glTF Sample Assets](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/SciFiHelmet),
+public domain ([CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)).
+It was resized and repacked, see
+[its README](examples/assets/SciFiHelmet/README.md). It is not part of the
+Python package.
 
 ## Development
 
