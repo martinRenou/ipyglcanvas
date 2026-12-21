@@ -123,7 +123,7 @@ GLSL line, and are kept in `gl.errors`. Set `gl.debug = True` to check
 | `07_falling_sand` | interactive sandbox: sand, water, trees, fire, steam... a GPU cellular automaton |
 | `08_pbr` | a glTF model (SciFi Helmet) with Cook-Torrance PBR, normal mapping and image based lighting computed on the GPU (cubemaps, mips, BRDF LUT) |
 | `09_streaming_volume` | an 8 billion voxel simulation (1.1 GB, remote) streamed from the kernel as the camera moves: HTTP range requests into a zipped OME-Zarr, level of detail, GPU brick cache, ray marching |
-| `10_water_caustics` | real-time water caustics (re-implementation of [threejs-caustics](https://github.com/martinRenou/threejs-caustics)) in a procedural lagoon: water simulation with depth-dependent wave speed, rays refracted and marched in a light-space environment map, dispersion, light shafts, 46 GPU-animated fish, kelp, island, all generated with numpy |
+| `10_water_caustics` | real-time water caustics (re-implementation of [threejs-caustics](https://github.com/martinRenou/threejs-caustics)) in a procedural lagoon: water simulation with depth-dependent wave speed, rays refracted and marched in a light-space environment map, dispersion, light shafts, 46 GPU-animated fish, a little fishing boat floating and drifting on the simulated waves, kelp, island, all generated with numpy |
 
 The examples use `ipywidgets`, `pillow` for `08_pbr` and `numcodecs` for
 `09_streaming_volume` (`pip install "ipyglcanvas[examples]"`).
